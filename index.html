@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="midnight">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>SONORA</title>
+  <meta name="description" content="A local-first music player. Import your own files, build playlists and listen, without anything leaving your browser.">
+  <meta name="theme-color" content="#0e0d13">
+  <link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="assets/fonts/mona-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/player.css">
+  <link rel="stylesheet" href="css/responsive.css">
+  <link rel="stylesheet" href="css/motion.css">
+  <script>
+    // Apply the saved theme before first paint so there is no flash of the wrong one.
+    try {
+      document.documentElement.dataset.theme = JSON.parse(localStorage.getItem('sonora.prefs')).theme || 'midnight';
+    } catch (e) { /* first visit */ }
+    // ES modules cannot load over file://, so say so instead of showing a dead page.
+    if (location.protocol === 'file:') {
+      addEventListener('DOMContentLoaded', function () {
+        document.getElementById('boot').innerHTML = '<h1>SONORA needs a local server</h1><p>Browsers block JavaScript modules on pages opened straight from disk. In the project folder, run <code>npm start</code> or <code>python -m http.server 4173</code>, then open <code>http://localhost:4173</code>.</p>';
+      });
+    }
+  </script>
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main" data-action="skip-to-content">Skip to content</a>
+
+  <div class="boot" id="boot" role="status">
+    <span class="spinner" aria-hidden="true"></span>
+    <p>Opening your library</p>
+  </div>
+  <noscript><div class="boot"><h1>SONORA needs JavaScript</h1><p>Turn it on for this page to use the player.</p></div></noscript>
+
+  <div class="app" id="app" hidden>
+    <!-- Navigation ------------------------------------------------------------>
+    <aside class="sidebar" id="sidebar" aria-label="Main navigation">
+      <a class="brand" href="#/home" aria-label="SONORA home">
+        <svg class="brand__mark" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11"/><path d="M17 5.600c-2.600-1.900-8.900-1.700-9 2 0 4.300 8.200 3.300 8.200 7.700 0 4-6.400 4.300-9.400 2.100"/></svg>
+        <span class="brand__name">SONORA</span>
+      </a>
+      <nav class="nav">
+        <ul class="nav__group">
+          <li><a class="nav__item" href="#/home" data-nav="home" data-tip-rail="Home"><svg class="icon" aria-hidden="true"><use href="assets/icons/sprite.svg#home"></use></svg><span>Home</span></a></li>
+          <li><a class="nav__item" href="#/discover" data-nav="discover" data-tip-rail="Discover"><svg class="icon" aria-hidden="true"><use href="assets/icons/sprite.svg#compass"></use></svg><span>Discover</span></a></li>
+          <li><a class="nav__item" href="#/library" data-nav="library" data-tip-rail="Your Library"><svg class="icon" aria-hidden="true"><use href="assets/icons/sprite.svg#library"></use></svg><span>Your Library</span></a></li>
+        </ul>
+        <ul class="nav__group">
+          <li><a class="nav__item" href="#/recent" data-nav="recent" data-tip-rail="Recently Played"><svg class="icon" aria-hidden="true"><use href="assets/icons/sprite.svg#clock"></use></svg><span>Recently Played</span></a></li>
+          <li><a class="nav__item" href="#/favorites" data-nav="favorites" data-tip-rail="Favorites"><svg class="icon" aria-hidden="true"><use href="assets/icons/sprite.svg#heart"></use></svg><span>Favorites</span></a></li>
+          <li><a class="nav__item" href="#/albums" data-nav="albums" data-tip-rail="Albums"><svg class="icon" aria-hidden="true"><use href="assets/icons/sprite.svg#disc"></use></svg><span>Albums</span></a></li>
+          <li><a class="nav__item" href="#/artists" data-nav="artists" data-tip-rail="Artists"><svg class="icon" aria-hidden="true"><use href="assets/icons/sprite.svg#mic"></use></svg><span>Artists</span></a></li>
+          <li><a class="nav__item" href="#/playlists" data-nav="playlists" data-tip-rail="Playlists"><svg class="icon" aria-hidden="true"><use href="assets/icons/sprite.svg#playlist"></use></svg><span>Playlists</span></a></li>
+        </ul>
+        <div class="nav__playlists">
+          <button class="nav__item nav__item--quiet" type="button" data-action="create-playlist" data-tip-rail="Create Playlist"><svg class="icon" aria-hidden="true"><use href="assets/icons/sprite.svg#plus"></use></svg><span>Create Playlist</span></button>
+          <ul id="sidebar-playlists" aria-label="Your playlists"></ul>
+        </div>
+      </nav>
+      <ul class="nav__group nav__group--foot">
+        <li><a class="nav__item" href="#/import" data-nav="import" data-tip-rail="Import Music"><svg class="icon" aria-hidden="true"><use href="assets/icons/sprite.svg#import"></use></svg><span>Import Music</span></a></li>
+        <li><a class="nav__item" href="#/settings" data-nav="settings" data-tip-rail="Settings"><svg class="icon" aria-hidden="true"><use href="assets/icons/sprite.svg#settings"></use></svg><span>Settings</span></a></li>
+      </ul>
+    </aside>
+    <div class="scrim" id="scrim" data-action="close-overlays" hidden></div>
+
+    <!-- Content --------------------------------------------------------------->
+    <div class="stage">
+      <header class="topbar">
+        <button class="icon-btn topbar__menu" type="button" data-action="open-sidebar" aria-label="Open navigation" aria-controls="sidebar"><svg class="icon" aria-hidden="true"><use href="assets/icons/sprite.svg#menu"></use></svg></button>
+        <form class="search" role="search" id="search-form">
+          <svg class="icon" aria-hidden="true"><use href="assets/icons/sprite.svg#search"></use></svg>
+          <input id="search" type="search" placeholder="Search your library" aria-label="Search your library" autocomplete="off" spellcheck="false" enterkeyhint="search">
+          <kbd aria-hidden="true">/</kbd>
+        </form>
+        <a class="btn btn--ghost topbar__import" href="#/import"><svg class="icon" aria-hidden="true"><use href="assets/icons/sprite.svg#import"></use></svg><span>Import</span></a>
+        <button class="icon-btn topbar__queue" type="button" id="queue-toggle-top" data-action="toggle-queue" aria-label="Queue" aria-controls="queue"><svg class="icon" aria-hidden="true"><use href="assets/icons/sprite.svg#queue"></use></svg></button>
+      </header>
+      <main class="main" id="main" tabindex="-1"><div class="view" id="view"></div></main>
+    </div>
+
+    <!-- Queue ----------------------------------------------------------------->
+    <aside class="queue" id="queue" aria-label="Queue" hidden></aside>
+
+    <!-- Player ---------------------------------------------------------------->
+    <section class="dock" id="dock" aria-label="Player">
+      <div class="dock__track">
+        <button class="dock__art" type="button" data-action="open-now-playing" aria-label="Open Now Playing"><img class="art" id="dock-art" alt=""></button>
+        <div class="dock__text">
+          <button class="dock__title" type="button" id="dock-title" data-action="open-now-playing"></button>
+          <a class="dock__artist" id="dock-artist"></a>
+        </div>
+        <button class="icon-btn" type="button" data-action="favorite-current" data-fav-current aria-label="Add to favorites" data-tip="Favorite"></button>
+      </div>
+      <div class="transport" id="dock-transport"></div>
+      <div class="dock__seek">
+        <span class="time" data-time-current>0:00</span>
+        <div class="wave" id="dock-wave"></div>
+        <span class="time" data-time-total>0:00</span>
+      </div>
+      <div class="dock__tools">
+        <button class="icon-btn" type="button" data-action="toggle-mute" data-mute aria-label="Mute"></button>
+        <input class="range dock__volume" type="range" min="0" max="100" data-volume aria-label="Volume">
+        <button class="icon-btn dock__queue-btn" type="button" data-action="toggle-queue" id="queue-toggle" aria-label="Queue" aria-controls="queue" data-tip="Queue"><svg class="icon" aria-hidden="true"><use href="assets/icons/sprite.svg#queue"></use></svg></button>
+        <button class="icon-btn" type="button" data-action="open-now-playing" aria-label="Expand player" data-tip="Expand"><svg class="icon" aria-hidden="true"><use href="assets/icons/sprite.svg#expand"></use></svg></button>
+      </div>
+    </section>
+
+    <nav class="tabbar" aria-label="Quick navigation">
+      <a href="#/home" data-nav="home"><svg class="icon" aria-hidden="true"><use href="assets/icons/sprite.svg#home"></use></svg><span>Home</span></a>
+      <a href="#/discover" data-nav="discover"><svg class="icon" aria-hidden="true"><use href="assets/icons/sprite.svg#compass"></use></svg><span>Discover</span></a>
+      <a href="#/library" data-nav="library"><svg class="icon" aria-hidden="true"><use href="assets/icons/sprite.svg#library"></use></svg><span>Library</span></a>
+      <a href="#/playlists" data-nav="playlists"><svg class="icon" aria-hidden="true"><use href="assets/icons/sprite.svg#playlist"></use></svg><span>Playlists</span></a>
+      <a href="#/import" data-nav="import"><svg class="icon" aria-hidden="true"><use href="assets/icons/sprite.svg#import"></use></svg><span>Import</span></a>
+    </nav>
+  </div>
+
+  <!-- Now Playing ------------------------------------------------------------->
+  <section class="np" id="np" role="dialog" aria-modal="true" aria-label="Now Playing" tabindex="-1" hidden>
+    <img class="np__backdrop" id="np-backdrop" alt="" aria-hidden="true">
+    <canvas class="np__visualizer" id="np-visualizer" aria-hidden="true"></canvas>
+    <header class="np__bar">
+      <button class="icon-btn" type="button" data-action="close-now-playing" aria-label="Close Now Playing" data-tip="Close"><svg class="icon" aria-hidden="true"><use href="assets/icons/sprite.svg#collapse"></use></svg></button>
+      <p class="np__source" id="np-source"></p>
+      <button class="icon-btn" type="button" data-action="current-menu" aria-label="More options" aria-haspopup="menu"><svg class="icon" aria-hidden="true"><use href="assets/icons/sprite.svg#more"></use></svg></button>
+    </header>
+    <div class="np__body">
+      <div class="np__art"><img class="art" id="np-art" alt=""></div>
+      <div class="np__panel">
+        <div class="np__heading">
+          <div>
+            <h2 class="np__title" id="np-title"></h2>
+            <p class="np__artist" id="np-artist"></p>
+          </div>
+          <button class="icon-btn icon-btn--lg" type="button" data-action="favorite-current" data-fav-current aria-label="Add to favorites" data-tip="Favorite"></button>
+        </div>
+        <div class="wave wave--lg" id="np-wave"></div>
+        <div class="np__times"><span class="time" data-time-current>0:00</span><span class="time" data-time-total>0:00</span></div>
+        <div class="np__controls">
+          <div class="transport transport--lg" id="np-transport"></div>
+          <div class="np__volume">
+            <button class="icon-btn" type="button" data-action="toggle-mute" data-mute aria-label="Mute"></button>
+            <input class="range" type="range" min="0" max="100" data-volume aria-label="Volume">
+          </div>
+        </div>
+        <div class="np__queue"><h3>Next up</h3><ol id="np-queue"></ol></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="drop-overlay" id="drop-overlay" hidden>
+    <div><svg class="icon" aria-hidden="true"><use href="assets/icons/sprite.svg#import"></use></svg><p>Drop to import</p><small>Audio files, folders, playlists and backups</small></div>
+  </div>
+  <div class="import-pill" id="import-pill" hidden></div>
+  <div class="toasts" id="toasts" role="region" aria-label="Notifications" aria-live="polite"></div>
+  <div class="menu" id="menu" role="menu" hidden></div>
+  <div class="tooltip" id="tooltip" role="tooltip" hidden></div>
+  <dialog class="dialog" id="dialog" aria-labelledby="dialog-title"></dialog>
+
+  <input id="file-input" type="file" multiple hidden>
+  <input id="folder-input" type="file" webkitdirectory multiple hidden>
+  <input id="data-input" type="file" accept=".json,.m3u,.m3u8,application/json,audio/x-mpegurl" hidden>
+</body>
+</html>
